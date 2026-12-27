@@ -253,7 +253,48 @@ Safety Marshals: ${document.getElementById("marshals").value}`;
  window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank");
 }
 
-function previewReport(id){
+function exportExcel(){
+ const rows=[[
+ "Date","Project","Contractor","Activities",
+ "Unskilled","Skilled","Carpenter","Fitter",
+ "Supervisor","Store Manager","Electrician",
+ "Safety Officer","Site Engineer","JCB Operator",
+ "Farrana Operator","Poclain Operator",
+ "Dumper Driver","Fabricator","Total Manpower"
+ ]];
+
+ (window.reports||[]).forEach(r=>{
+ const m=r.manpower||{};
+ rows.push([
+ r.report_date,r.project,r.contractor,
+ (r.activities||[]).join("; "),
+ m.Unskilled||0,m.Skilled||0,
+ m.Carpenter||0,m.Fitter||0,
+ m.Supervisor||0,m["Store Manager"]||0,
+ m.Electrician||0,m["Safety Officer"]||0,
+ m["Site Engineer"]||0,m["JCB Operator"]||0,
+ m["Farrana Operator"]||0,m["Poclain Operator"]||0,
+ m["Dumper Driver"]||0,m.Fabricator||0,
+ r.total_manpower
+ ]);
+ });
+
+ const csv=rows.map(row=>row.map(v=>
+ '"'+String(v??"").replace(/"/g,'""')+'"'
+ ).join(",")).join("\r\n");
+
+ const blob=new Blob(["\uFEFF"+csv],{
+ type:"text/csv;charset=utf-8;"
+ });
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="Kalyan_GIS_DPR_Reports.csv";
+ a.click();
+ URL.revokeObjectURL(url);
+}
+ 
  const r=window.reports.find(x=>x.id===id);
  if(!r)return;
 
