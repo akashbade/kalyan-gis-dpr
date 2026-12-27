@@ -222,14 +222,26 @@ async function saveReport() {
 
  let result;
 
- if(window.editingReportId) {
+ if(window.editingReportId !== null) {
  result = await db.from("dpr_reports")
  .update(record)
- .eq("id",window.editingReportId);
- } else {
+ .eq("id",window.editingReportId)
+ .select();
+} else {
  result = await db.from("dpr_reports")
- .insert({...record,created_by:user.id});
- }
+ .insert({...record,created_by:user.id})
+ .select();
+}
+
+if(result.error) {
+ el("status").innerText = result.error.message;
+ return;
+}
+
+if(!result.data || result.data.length === 0) {
+ el("status").innerText = "Update failed: No matching report found.";
+ return;
+}
 
  if(result.error) {
  el("status").innerText = result.error.message;
