@@ -165,7 +165,31 @@ function activitiesInput(){
  .split("\n").map(x=>x.trim()).filter(Boolean);
 }
 
-async function saveReport(){
+async function editReport(id){
+ const r=window.reports.find(x=>x.id===id);
+ if(!r)return;
+
+ document.getElementById("date").value=r.report_date;
+ document.getElementById("contractor").value=r.contractor||"";
+ document.getElementById("activities").value=(r.activities||[]).join("\n");
+ document.getElementById("engineer").value=r.engg_supervisor||"";
+ document.getElementById("safety").value=r.safety_officer||"";
+ document.getElementById("marshals").value=r.safety_marshals||"";
+
+ categories.forEach((name,i)=>{
+ document.getElementById("m"+i).value=(r.manpower||{})[name]||0;
+ });
+
+ calculate();
+
+ window.editingReportId=id;
+ document.getElementById("status").innerText="Editing existing DPR. Save changes when ready.";
+
+ document.querySelector("button[onclick='saveReport()']").innerText="Update DPR";
+
+ document.querySelectorAll(".card")[2].scrollIntoView({behavior:"smooth"});
+}
+ 
  const {data:{user}}=await db.auth.getUser();
  if(!user){
  document.getElementById("status").innerText="Please login again.";
