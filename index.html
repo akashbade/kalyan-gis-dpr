@@ -1,0 +1,282 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>220KV Kalyan GIS - DPR</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f9;font-family:Arial,sans-serif;color:#172033}
+header{background:#12345a;color:white;padding:20px}
+header h2{margin:0 0 6px;font-size:20px}
+header p{margin:0;font-size:13px}
+main{max-width:700px;margin:auto;padding:14px}
+.card{background:white;padding:16px;border-radius:13px;margin-bottom:14px;box-shadow:0 2px 8px #0000000c}
+h3{margin:0 0 14px;color:#12345a}
+label{display:block;font-size:13px;font-weight:bold;margin:12px 0 5px}
+input,textarea{width:100%;padding:12px;border:1px solid #ccd4df;border-radius:8px;font-size:15px}
+textarea{min-height:90px}
+button{border:0;padding:12px 15px;border-radius:8px;background:#1769aa;color:white;font-weight:bold;font-size:14px;margin:5px 3px 5px 0}
+button.secondary{background:#e5edf5;color:#12345a}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.manpower-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}
+.manpower-row label{flex:1}
+.manpower-row input{width:90px}
+#total{font-size:24px;font-weight:bold;color:#1769aa}
+.report{border-top:1px solid #eee;padding:12px 0}
+.small{font-size:12px;color:#667085}
+#status,#loginStatus{font-size:13px;color:#1769aa}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h2>220KV Kalyan GIS Building</h2>
+<p>Daily Progress Report Management</p>
+</header>
+<main>
+<div class="card" id="loginCard">
+<h3>Team Login</h3>
+<label>Email</label>
+<input id="email" type="email" placeholder="Enter your email">
+<label>Password</label>
+<input id="password" type="password" placeholder="Enter password">
+<button onclick="login()">Login</button>
+<button class="secondary" onclick="signup()">Create account</button>
+<p id="loginStatus"></p>
+</div>
+
+<div id="app" class="hidden">
+<div class="card">
+<h3>Dashboard</h3>
+<div class="grid">
+<div><div class="small">Today's manpower</div><div id="todayTotal" style="font-size:25px;font-weight:bold">0</div></div>
+<div><div class="small">Saved reports</div><div id="reportCount" style="font-size:25px;font-weight:bold">0</div></div>
+</div>
+<button class="secondary" onclick="loadReports()">Refresh reports</button>
+<button class="secondary" onclick="logout()">Logout</button>
+</div>
+
+<div class="card">
+<h3>Daily DPR Entry</h3>
+<label>Report Date</label>
+<input type="date" id="date">
+<label>Contractor</label>
+<input id="contractor" value="M/s Akash Associate">
+<label>Activities (one activity per line)</label>
+<textarea id="activities" placeholder="Curing work&#10;Column reinforcement work&#10;Material shifting"></textarea>
+<label>Engg./Supervisor</label>
+<input id="engineer" value="Ganesh">
+<label>Safety Officer</label>
+<input id="safety" value="Manish">
+<label>Safety Marshals</label>
+<input id="marshals" value="Shivji, Dilawar, Hamidul">
+</div>
+
+<div class="card">
+<h3>Manpower Details</h3>
+<div id="manpower"></div>
+<hr>
+Total Manpower: <span id="total">0</span> Nos.
+<br>
+<button onclick="saveReport()">Save Daily DPR</button>
+<button class="secondary" onclick="shareWhatsApp()">WhatsApp Preview</button>
+<p id="status"></p>
+</div>
+
+<div class="card">
+<h3>DPR History</h3>
+<div id="history">Login to view reports.</div>
+</div>
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "PASTE_YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_KEY = "PASTE_YOUR_SUPABASE_PUBLISHABLE_KEY";
+
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const categories = [
+"Unskilled","Skilled","Carpenter","Fitter","Supervisor",
+"Store Manager","Electrician","Safety Officer","Site Engineer",
+"JCB Operator","Farrana Operator","Poclain Operator",
+"Dumper Driver","Fabricator"
+];
+
+const manpowerDiv=document.getElementById("manpower");
+
+categories.forEach((name,i)=>{
+ manpowerDiv.innerHTML+=`
+ <div class="manpower-row">
+ <label>${name}</label>
+ <input type="number" min="0" value="0" id="m${i}" oninput="calculate()">
+ </div>`;
+});
+
+function calculate(){
+ let total=0;
+ categories.forEach((x,i)=>{
+ total+=Number(document.getElementById("m"+i).value)||0;
+ });
+ document.getElementById("total").innerText=total;
+ return total;
+}
+
+document.getElementById("date").value=new Date().toISOString().slice(0,10);
+
+async function login(){
+ const {error}=await db.auth.signInWithPassword({
+ email:document.getElementById("email").value.trim(),
+ password:document.getElementById("password").value
+ });
+ if(error){
+ document.getElementById("loginStatus").innerText=error.message;
+ return;
+ }
+ showApp();
+}
+
+async function signup(){
+ const {error}=await db.auth.signUp({
+ email:document.getElementById("email").value.trim(),
+ password:document.getElementById("password").value
+ });
+ document.getElementById("loginStatus").innerText=
+ error?error.message:"Account created. Check your email if confirmation is required.";
+}
+
+async function logout(){
+ await db.auth.signOut();
+ location.reload();
+}
+
+async function showApp(){
+ document.getElementById("loginCard").classList.add("hidden");
+ document.getElementById("app").classList.remove("hidden");
+ await loadReports();
+}
+
+function activitiesInput(){
+ return document.getElementById("activities").value
+ .split("\n").map(x=>x.trim()).filter(Boolean);
+}
+
+async function saveReport(){
+ const {data:{user}}=await db.auth.getUser();
+ if(!user){
+ document.getElementById("status").innerText="Please login again.";
+ return;
+ }
+
+ const manpower={};
+ categories.forEach((name,i)=>{
+ manpower[name]=Number(document.getElementById("m"+i).value)||0;
+ });
+
+ const record={
+ report_date:document.getElementById("date").value,
+ project:"220KV Kalyan GIS Building",
+ activities:activitiesInput(),
+ manpower:manpower,
+ total_manpower:calculate(),
+ contractor:document.getElementById("contractor").value,
+ engg_supervisor:document.getElementById("engineer").value,
+ safety_officer:document.getElementById("safety").value,
+ safety_marshals:document.getElementById("marshals").value,
+ created_by:user.id
+ };
+
+ document.getElementById("status").innerText="Saving...";
+
+ const {error}=await db.from("dpr_reports").insert(record);
+
+ if(error){
+ document.getElementById("status").innerText="Error: "+error.message;
+ return;
+ }
+
+ document.getElementById("status").innerText="DPR saved successfully.";
+ await loadReports();
+}
+
+async function loadReports(){
+ const {data,error}=await db.from("dpr_reports")
+ .select("*")
+ .order("report_date",{ascending:false})
+ .limit(50);
+
+ if(error){
+ document.getElementById("history").innerText=error.message;
+ return;
+ }
+
+ document.getElementById("reportCount").innerText=data.length;
+
+ const today=new Date().toISOString().slice(0,10);
+ const todayRecord=data.find(x=>x.report_date===today);
+
+ document.getElementById("todayTotal").innerText=
+ todayRecord?todayRecord.total_manpower:0;
+
+ document.getElementById("history").innerHTML=data.map(r=>`
+ <div class="report">
+ <b>${r.report_date}</b> — ${r.total_manpower} Nos.
+ <p class="small">${(r.activities||[]).join(", ")}</p>
+ <button class="secondary" onclick="previewReport('${r.id}')">WhatsApp</button>
+ </div>
+ `).join("")||"No reports saved yet.";
+
+ window.reports=data;
+}
+
+function shareWhatsApp(){
+ const total=calculate();
+
+ const text=`DAILY PROGRESS REPORT
+Date: ${document.getElementById("date").value}
+Project: 220KV Kalyan GIS Building
+
+Activities:
+${activitiesInput().map((x,i)=>(i+1)+". "+x).join("\n")}
+
+Manpower Details:
+${categories.map((x,i)=>x+" - "+document.getElementById("m"+i).value).join("\n")}
+Total Manpower: ${total} Nos.
+Contractor: ${document.getElementById("contractor").value}
+Engg./Supervisor: ${document.getElementById("engineer").value}
+Safety Officer: ${document.getElementById("safety").value}
+Safety Marshals: ${document.getElementById("marshals").value}`;
+
+ window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank");
+}
+
+function previewReport(id){
+ const r=window.reports.find(x=>x.id===id);
+ if(!r)return;
+
+ const text=`DAILY PROGRESS REPORT
+Date: ${r.report_date}
+Project: ${r.project}
+
+Activities:
+${(r.activities||[]).map((x,i)=>(i+1)+". "+x).join("\n")}
+
+Manpower Details:
+${Object.entries(r.manpower||{}).filter(x=>x[1]>0).map(x=>x[0]+" - "+x[1]).join("\n")}
+Total Manpower: ${r.total_manpower} Nos.
+Contractor: ${r.contractor}`;
+
+ window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank");
+}
+
+(async()=>{
+ const {data:{session}}=await db.auth.getSession();
+ if(session)showApp();
+})();
+</script>
+</body>
+</html>
+
