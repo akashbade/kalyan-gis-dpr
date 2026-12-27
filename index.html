@@ -81,7 +81,8 @@ button.secondary{background:#e5edf5;color:#12345a}
 Total Manpower: <span id="total">0</span> Nos.
 <br>
 <button onclick="saveReport()">Save Daily DPR</button>
-<button class="secondary" onclick="shareWhatsApp()">WhatsApp Preview</button>
+<button class="secondary" onclick="editReport('${r.id}')">Edit DPR</button>
+<button class="secondary" onclick="previewReport('${r.id}')">WhatsApp</button>
 <p id="status"></p>
 </div>
 
