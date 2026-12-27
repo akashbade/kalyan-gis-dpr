@@ -128,7 +128,54 @@ function calculate(){
 
 document.getElementById("date").value=new Date().toISOString().slice(0,10);
 
-async function login(){
+
+async function login() {
+  const msg = document.getElementById("loginStatus");
+
+  try {
+    msg.innerText = "Step 1: Checking Supabase...";
+
+    if (!window.supabase) {
+      msg.innerText = "Error: Supabase library not loaded.";
+      return;
+    }
+
+    msg.innerText = "Step 2: Connecting...";
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    if (!email || !password) {
+      msg.innerText = "Please enter email and password.";
+      return;
+    }
+
+    msg.innerText = "Step 3: Checking login...";
+
+    const { data, error } = await db.auth.signInWithPassword({
+      email: email,
+      password: password
+    });
+
+    if (error) {
+      msg.innerText = "Login error: " + error.message;
+      return;
+    }
+
+    if (!data.session) {
+      msg.innerText = "Login completed but no session found.";
+      return;
+    }
+
+    msg.innerText = "Login successful. Opening dashboard...";
+
+    await showApp();
+
+  } catch (e) {
+    msg.innerText = "JavaScript error: " + e.message;
+  }
+}
+
  const {error}=await db.auth.signInWithPassword({
  email:document.getElementById("email").value.trim(),
  password:document.getElementById("password").value
