@@ -216,7 +216,17 @@ async function editReport(id){
 
  document.getElementById("status").innerText="Saving...";
 
- const {error}=await db.from("dpr_reports").insert(record);
+ let result;
+
+if(window.editingReportId){
+ result=await db.from("dpr_reports")
+ .update(record)
+ .eq("id",window.editingReportId);
+}else{
+ result=await db.from("dpr_reports").insert(record);
+}
+
+const {error}=result;
 
  if(error){
  document.getElementById("status").innerText="Error: "+error.message;
