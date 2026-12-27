@@ -105,7 +105,8 @@ const categories = [
 "Store Manager","Electrician","Safety Officer","Site Engineer",
 "JCB Operator","Farrana Operator","Poclain Operator",
 "Dumper Driver","Fabricator"
-];el("manpower").innerHTML = categories.map((name,i) => `
+];
+ el("manpower").innerHTML = categories.map((name,i) => `
  <div class="manpower-row">
  <label>${name}</label>
  <input id="m${i}" type="number" min="0" value="0"
